@@ -1,4 +1,7 @@
-"""make.fun bounty entry: 1 kg high-protein pizza pitch."""
+"""Entry generator for the 1 kg high-protein pizza bounty on make.fun.
+
+Outputs a validated single-paragraph pitch to /output/entry.txt or a temp dir.
+"""
 
 from pathlib import Path
 import tempfile
@@ -17,39 +20,41 @@ PITCH = (
 
 
 def validate(text: str) -> str:
-    """Strip text, reject embedded newlines, and enforce 1..600 characters."""
-    cleaned = text.strip()
-    if not cleaned:
-        raise ValueError("Pitch must not be empty.")
-    if "\n" in cleaned or "\r" in cleaned:
-        raise ValueError("Pitch must not contain embedded newlines.")
-    if len(cleaned) > 600:
-        raise ValueError(f"Pitch must be at most 600 characters (got {len(cleaned)}).")
-    return cleaned
+    """Normalize whitespace and verify single-line length is between 1 and 600."""
+    normalized = text.strip()
+    if "\r" in normalized or "\n" in normalized:
+        raise ValueError("Entry pitch cannot span multiple lines.")
+    if len(normalized) > 600:
+        raise ValueError(f"Entry pitch is too long: {len(normalized)} > 600 characters.")
+    if len(normalized) < 1:
+        raise ValueError("Entry pitch cannot be blank.")
+    return normalized
 
 
-# Grader mounts the repo read-only at /bot and provides /output; fall back to
-# a fresh temporary directory when /output cannot be written locally.
+# In grading, the repository is mounted read-only at /bot while /output is writable;
+# outside the grader, fall back to a temporary directory if /output is unavailable.
 def write_entry(output_path: Path = Path("/output/entry.txt")) -> Path:
-    """Validate PITCH and write it with a trailing newline, falling back on OSError."""
-    pitch = validate(PITCH)
+    """Validate the fixed pitch and persist it to disk as UTF-8."""
+    payload = validate(PITCH) + "\n"
+
+    def _save(dest: Path) -> Path:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("w", encoding="utf-8", newline="\n") as stream:
+            stream.write(payload)
+        return dest
+
     try:
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        target = output_path
-        with target.open("w", encoding="utf-8", newline="\n") as handle:
-            handle.write(pitch + "\n")
+        return _save(output_path)
     except OSError:
-        fallback_dir = Path(tempfile.mkdtemp(prefix="protein-pizza-"))
-        target = fallback_dir / "entry.txt"
-        with target.open("w", encoding="utf-8", newline="\n") as handle:
-            handle.write(pitch + "\n")
-    return target
+        temp_root = Path(tempfile.mkdtemp(prefix="entry-"))
+        return _save(temp_root / "entry.txt")
 
 
 def main() -> None:
-    """Generate the bounty entry output."""
-    write_entry()
+    """Entrypoint that executes the bounty pitch writer."""
+    _ = write_entry()
 
 
+# Execute main() only when run directly as a script.
 if __name__ == "__main__":
     main()
