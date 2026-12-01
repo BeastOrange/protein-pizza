@@ -17,35 +17,37 @@ PITCH = (
 
 
 def validate(text: str) -> str:
-    """Validate that text is a single-line pitch of 1..600 characters."""
+    """Strip text, reject embedded newlines, and enforce 1..600 characters."""
     cleaned = text.strip()
     if not cleaned:
         raise ValueError("Pitch must not be empty.")
     if "\n" in cleaned or "\r" in cleaned:
-        raise ValueError("Pitch must be a single line without newlines.")
+        raise ValueError("Pitch must not contain embedded newlines.")
     if len(cleaned) > 600:
-        raise ValueError(f"Pitch exceeds 600 characters ({len(cleaned)}).")
+        raise ValueError(f"Pitch must be at most 600 characters (got {len(cleaned)}).")
     return cleaned
 
 
+# Grader mounts the repo read-only at /bot and provides /output; fall back to
+# a fresh temporary directory when /output cannot be written locally.
 def write_entry(output_path: Path = Path("/output/entry.txt")) -> Path:
-    """Validate the pitch and write it to output_path, falling back on OSError."""
+    """Validate PITCH and write it with a trailing newline, falling back on OSError."""
     pitch = validate(PITCH)
     try:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         target = output_path
-        with target.open("w", encoding="utf-8", newline="\n") as f:
-            f.write(pitch + "\n")
+        with target.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(pitch + "\n")
     except OSError:
         fallback_dir = Path(tempfile.mkdtemp(prefix="protein-pizza-"))
         target = fallback_dir / "entry.txt"
-        with target.open("w", encoding="utf-8", newline="\n") as f:
-            f.write(pitch + "\n")
+        with target.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(pitch + "\n")
     return target
 
 
 def main() -> None:
-    """Run the bounty entry generator."""
+    """Generate the bounty entry output."""
     write_entry()
 
 
